@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>オセロ</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #102018;
+      --panel: #173326;
+      --panel-2: #1f4734;
+      --board: #0f7a48;
+      --board-line: #0a5f38;
+      --text: #f2f8f3;
+      --muted: #b7c9bd;
+      --black: #111;
+      --white: #f4f1e8;
+      --accent: #ffd166;
+      --danger: #ff7a7a;
+      font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(31, 71, 52, 0.75), transparent 34rem),
+        linear-gradient(135deg, #0a1510 0%, var(--bg) 100%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 22px;
+    }
+
+    main {
+      width: min(100%, 1040px);
+      display: grid;
+      grid-template-columns: minmax(300px, 680px) minmax(240px, 320px);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .game {
+      display: grid;
+      gap: 14px;
+    }
+
+    .topbar,
+    .side {
+      background: rgba(23, 51, 38, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 42px);
+      line-height: 1;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .turn-stone {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      box-shadow: inset 0 3px 8px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .board-wrap {
+      width: min(100%, 680px);
+      aspect-ratio: 1;
+      padding: clamp(8px, 1.6vw, 14px);
+      border-radius: 8px;
+      background: #082414;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      background: var(--board-line);
+      border: 2px solid #092114;
+      gap: 2px;
+    }
+
+    .cell {
+      position: relative;
+      border: 0;
+      background: var(--board);
+      padding: 0;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .cell:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -5px;
+    }
+
+    .cell.legal::after {
+      content: "";
+      width: 22%;
+      height: 22%;
+      border-radius: 999px;
+      background: rgba(255, 209, 102, 0.86);
+      box-shadow: 0 0 0 6px rgba(255, 209, 102, 0.13);
+    }
+
+    .stone {
+      width: 76%;
+      height: 76%;
+      border-radius: 999px;
+      transform: scale(0);
+      animation: pop 150ms ease-out forwards;
+      box-shadow: inset 0 4px 10px rgba(255, 255, 255, 0.2), inset 0 -7px 14px rgba(0, 0, 0, 0.22), 0 8px 12px rgba(0, 0, 0, 0.26);
+    }
+
+    .stone.black,
+    .turn-stone.black {
+      background: var(--black);
+      border: 1px solid #2c2c2c;
+    }
+
+    .stone.white,
+    .turn-stone.white {
+      background: var(--white);
+      border: 1px solid #ded8c8;
+    }
+
+    @keyframes pop {
+      to {
+        transform: scale(1);
+      }
+    }
+
+    .side {
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .score {
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .score-label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .score-value {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .message {
+      min-height: 76px;
+      color: var(--muted);
+      line-height: 1.55;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .message:empty {
+      display: none;
+    }
+
+    .message strong {
+      color: var(--text);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    button.action {
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--accent);
+      color: #201705;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.action.secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+
+    button.action:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .rules {
+      margin: 0;
+      padding-left: 1.1em;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    @media (max-width: 820px) {
+      body {
+        padding: 12px;
+        align-items: start;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .board-wrap {
+        justify-self: center;
+      }
+
+      .topbar {
+        align-items: flex-start;
+      }
+
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="game" aria-label="オセロ盤">
+      <div class="topbar">
+        <h1>オセロ</h1>
+        <div class="status" aria-live="polite">
+          <span id="turnText">黒の番</span>
+          <span id="turnStone" class="turn-stone black" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="8かける8のオセロ盤"></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="scoreboard" aria-label="スコア">
+        <div class="score">
+          <span class="score-label">黒</span>
+          <span id="blackScore" class="score-value">2</span>
+        </div>
+        <div class="score">
+          <span class="score-label">白</span>
+          <span id="whiteScore" class="score-value">2</span>
+        </div>
+      </section>
+
+      <div id="message" class="message" aria-live="polite"></div>
+
+      <div class="actions">
+        <button id="hintButton" class="action secondary" type="button">置けるマス: 非表示にする</button>
+        <button id="undoButton" class="action secondary" type="button">1手戻す</button>
+        <button id="passButton" class="action secondary" type="button">パス</button>
+        <button id="resetButton" class="action" type="button">リセット</button>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+    const SIZE = 8;
+    const directions = [
+      [-1, -1], [-1, 0], [-1, 1],
+      [0, -1],           [0, 1],
+      [1, -1],  [1, 0],  [1, 1],
+    ];
+
+    const boardEl = document.querySelector("#board");
+    const blackScoreEl = document.querySelector("#blackScore");
+    const whiteScoreEl = document.querySelector("#whiteScore");
+    const turnTextEl = document.querySelector("#turnText");
+    const turnStoneEl = document.querySelector("#turnStone");
+    const messageEl = document.querySelector("#message");
+    const hintButton = document.querySelector("#hintButton");
+    const undoButton = document.querySelector("#undoButton");
+    const passButton = document.querySelector("#passButton");
+    const resetButton = document.querySelector("#resetButton");
+
+    let board;
+    let current;
+    let gameOver;
+    let history = [];
+    let hintsVisible = true;
+    let resetArmed = false;
+    let resetTimer = null;
+
+    function createBoard() {
+      return Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+    }
+
+    function startGame() {
+      clearResetConfirm(false);
+      board = createBoard();
+      board[3][3] = WHITE;
+      board[3][4] = BLACK;
+      board[4][3] = BLACK;
+      board[4][4] = WHITE;
+      current = BLACK;
+      gameOver = false;
+      history = [];
+      render();
+    }
+
+    function opponent(player) {
+      return player === BLACK ? WHITE : BLACK;
+    }
+
+    function playerName(player) {
+      return player === BLACK ? "黒" : "白";
+    }
+
+    function stoneClass(player) {
+      return player === BLACK ? "black" : "white";
+    }
+
+    function inBounds(row, col) {
+      return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+    }
+
+    function flipsForMove(row, col, player) {
+      if (board[row][col] !== EMPTY) return [];
+
+      const other = opponent(player);
+      const flips = [];
+
+      for (const [dr, dc] of directions) {
+        const line = [];
+        let r = row + dr;
+        let c = col + dc;
+
+        while (inBounds(r, c) && board[r][c] === other) {
+          line.push([r, c]);
+          r += dr;
+          c += dc;
+        }
+
+        if (line.length > 0 && inBounds(r, c) && board[r][c] === player) {
+          flips.push(...line);
+        }
+      }
+
+      return flips;
+    }
+
+    function legalMoves(player) {
+      const moves = [];
+      for (let row = 0; row < SIZE; row += 1) {
+        for (let col = 0; col < SIZE; col += 1) {
+          const flips = flipsForMove(row, col, player);
+          if (flips.length > 0) moves.push({ row, col, flips });
+        }
+      }
+      return moves;
+    }
+
+    function countStones() {
+      return board.flat().reduce((score, cell) => {
+        if (cell === BLACK) score.black += 1;
+        if (cell === WHITE) score.white += 1;
+        return score;
+      }, { black: 0, white: 0 });
+    }
+
+    function saveHistory() {
+      history.push({
+        board: board.map((row) => [...row]),
+        current,
+        gameOver,
+      });
+    }
+
+    function undoMove() {
+      if (history.length === 0) return;
+      clearResetConfirm(false);
+
+      const previous = history.pop();
+      board = previous.board.map((row) => [...row]);
+      current = previous.current;
+      gameOver = previous.gameOver;
+      render();
+    }
+
+    function placeStone(row, col) {
+      if (gameOver) return;
+
+      const flips = flipsForMove(row, col, current);
+      if (flips.length === 0) return;
+
+      clearResetConfirm(false);
+      saveHistory();
+      board[row][col] = current;
+      for (const [r, c] of flips) {
+        board[r][c] = current;
+      }
+
+      advanceTurn();
+    }
+
+    function advanceTurn() {
+      const next = opponent(current);
+      const nextMoves = legalMoves(next);
+      const currentMoves = legalMoves(current);
+
+      if (nextMoves.length > 0) {
+        current = next;
+      } else if (currentMoves.length === 0) {
+        gameOver = true;
+      }
+
+      render();
+    }
+
+    function passTurn() {
+      if (gameOver) return;
+      if (legalMoves(current).length > 0) return;
+      clearResetConfirm(false);
+      saveHistory();
+      current = opponent(current);
+      render();
+    }
+
+    function clearResetConfirm(shouldRender = true) {
+      resetArmed = false;
+      if (resetTimer !== null) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+      resetButton.textContent = "リセット";
+      if (shouldRender && board) render();
+    }
+
+    function requestReset() {
+      if (resetArmed) {
+        startGame();
+        return;
+      }
+
+      resetArmed = true;
+      resetButton.textContent = "もう一度押してリセット";
+      messageEl.textContent = "";
+
+      resetTimer = setTimeout(() => {
+        clearResetConfirm(true);
+      }, 2000);
+    }
+
+    function toggleHints() {
+      clearResetConfirm(false);
+      hintsVisible = !hintsVisible;
+      render();
+    }
+
+    function render() {
+      const moves = legalMoves(current);
+      const legalKeys = new Set(moves.map((move) => `${move.row},${move.col}`));
+      const score = countStones();
+
+      boardEl.textContent = "";
+      for (let row = 0; row < SIZE; row += 1) {
+        for (let col = 0; col < SIZE; col += 1) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell";
+          cell.setAttribute("role", "gridcell");
+          cell.setAttribute("aria-label", `${row + 1}行 ${col + 1}列`);
+          cell.addEventListener("click", () => placeStone(row, col));
+
+          if (hintsVisible && !gameOver && legalKeys.has(`${row},${col}`)) {
+            cell.classList.add("legal");
+            cell.setAttribute("aria-label", `${row + 1}行 ${col + 1}列、置けます`);
+          }
+
+          const value = board[row][col];
+          if (value !== EMPTY) {
+            const stone = document.createElement("span");
+            stone.className = `stone ${stoneClass(value)}`;
+            stone.setAttribute("aria-hidden", "true");
+            cell.append(stone);
+            cell.setAttribute("aria-label", `${row + 1}行 ${col + 1}列、${playerName(value)}`);
+          }
+
+          boardEl.append(cell);
+        }
+      }
+
+      blackScoreEl.textContent = score.black;
+      whiteScoreEl.textContent = score.white;
+      turnTextEl.textContent = gameOver ? "ゲーム終了" : `${playerName(current)}の番`;
+      turnStoneEl.className = `turn-stone ${stoneClass(current)}`;
+      hintButton.textContent = `置けるマス: ${hintsVisible ? "非表示にする" : "表示にする"}`;
+      hintButton.setAttribute("aria-pressed", String(hintsVisible));
+      undoButton.disabled = history.length === 0;
+      passButton.disabled = gameOver || moves.length > 0;
+
+      if (gameOver) {
+        const winner = score.black === score.white
+          ? "引き分けです。"
+          : `${score.black > score.white ? "黒" : "白"}の勝ちです。`;
+        messageEl.innerHTML = `<strong>終了。</strong> ${winner} 黒 ${score.black} - 白 ${score.white}`;
+      } else if (moves.length === 0) {
+        messageEl.innerHTML = `<strong>${playerName(current)}は置けません。</strong> パスしてください。`;
+      } else {
+        messageEl.textContent = "";
+      }
+    }
+
+    hintButton.addEventListener("click", toggleHints);
+    undoButton.addEventListener("click", undoMove);
+    passButton.addEventListener("click", passTurn);
+    resetButton.addEventListener("click", requestReset);
+    startGame();
+  </script>
+</body>
+</html>
